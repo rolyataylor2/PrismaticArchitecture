@@ -2,7 +2,7 @@
 
 This directory contains repository maintenance, development, migration, and bootstrap scripts.
 
-Scripts should not contain core cognitive logic. Anything required for normal cognitive behavior belongs in the The Prism Agent Architecture package.
+Scripts should not contain core cognitive logic. Anything required for normal cognitive behavior belongs in the Prismatic Architecture package.
 
 The build asset-copy step includes the Identity question library and shared answer guidance in `dist/presets/identities` so compiled services use the same catalog as source services.
 

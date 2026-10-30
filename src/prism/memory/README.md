@@ -1,6 +1,6 @@
 # Memory Services
 
-The Prism Agent Architecture does not assume the complete Agent possesses one canonical autobiographical memory store.
+Prismatic Architecture does not assume the complete Agent possesses one canonical autobiographical memory store.
 
 Subjective autobiographical memories primarily belong to Parts.
 

@@ -1,6 +1,6 @@
-# The Prism Agent Architecture Simulation Architecture
+# Prismatic Architecture Simulation Architecture
 
-The Prism Agent Architecture simulations give cognitive agents experiences without controlling their psychological responses.
+Prismatic Architecture simulations give cognitive agents experiences without controlling their psychological responses.
 
 ## Three layers
 

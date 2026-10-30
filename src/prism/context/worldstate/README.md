@@ -1,6 +1,6 @@
 # WorldState Context
 
-For each cognitive cycle, The Prism Agent Architecture creates one immutable WorldState snapshot.
+For each cognitive cycle, Prismatic Architecture creates one immutable WorldState snapshot.
 
 Conceptually:
 

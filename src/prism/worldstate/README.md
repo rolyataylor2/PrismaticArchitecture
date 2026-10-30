@@ -1,6 +1,6 @@
 # WorldState
 
-WorldState represents objective fact-based information available to the Prism Agent Architecture cognitive engine. It is psychologically neutral: it describes what is externally true or presented as externally available.
+WorldState represents objective fact-based information available to the Prismatic Architecture cognitive engine. It is psychologically neutral: it describes what is externally true or presented as externally available.
 
 It does not contain Agent goals, Part missions, emotional interpretation, psychological salience, recommendations, desired outcomes, action preferences, identity congruence, or narrative meaning.
 

@@ -2,9 +2,9 @@
 
 > **Architectural status: Optional external training/environment subsystem.**
 >
-> Simulation is not part of the normal The Prism Agent Architecture cognitive runtime. The Agent engine must operate without this package.
+> Simulation is not part of the normal Prismatic Architecture cognitive runtime. The Agent engine must operate without this package.
 
-The Prism Agent Architecture simulation subsystem creates environments and experiences for agents.
+Prismatic Architecture simulation subsystem creates environments and experiences for agents.
 
 ## Fundamental boundary
 

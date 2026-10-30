@@ -27,6 +27,6 @@ Evidence belongs to the Part's subjective developmental process. It is not a glo
 
 ## Suggestions and results
 
-Early The Prism Agent Architecture prototypes referred to this concept as `suggestions_and_results`. The permanent field name is undecided.
+Early Prismatic Architecture prototypes referred to this concept as `suggestions_and_results`. The permanent field name is undecided.
 
 The underlying concept is retained: a Part should be able to remember what it advocated, what it expected, and what later happened.

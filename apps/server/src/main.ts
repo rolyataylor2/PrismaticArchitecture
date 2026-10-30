@@ -29,7 +29,7 @@ if (existsSync(researchRoot)) {
 }
 const server = createResearchServer(app, process.cwd(), databases);
 const port = Number(process.env.PORT ?? 3000);
-server.listen(port, '127.0.0.1', () => console.log(`The Prism Agent Architecture at http://127.0.0.1:${port}\n${providers.reasoning.label}\n${providers.decisions.label}`));
+server.listen(port, '127.0.0.1', () => console.log(`Prismatic Architecture at http://127.0.0.1:${port}\n${providers.reasoning.label}\n${providers.decisions.label}`));
 for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, () => server.close(async () => {
   await Promise.all([app, ...databases.map(database => database.app)].map(application => application.close()));
   for (const database of databases) database.app.store.close();

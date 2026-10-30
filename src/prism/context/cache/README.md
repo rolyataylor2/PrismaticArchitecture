@@ -22,7 +22,7 @@ Part-specific material is added separately.
 
 ## Provider prompt caching
 
-Some providers can reuse computation for repeated prompt prefixes or explicitly cached context. Provider adapters should exploit these capabilities where available, but The Prism Agent Architecture must not depend on one provider's implementation.
+Some providers can reuse computation for repeated prompt prefixes or explicitly cached context. Provider adapters should exploit these capabilities where available, but Prismatic Architecture must not depend on one provider's implementation.
 
 Other stable context, such as generic Part, Activator, or Self role contracts and unchanged Identity content, may also be cacheable. Cache domains remain separate: a Part/world cache and a Self/Identity cache must never be merged merely to save tokens.
 

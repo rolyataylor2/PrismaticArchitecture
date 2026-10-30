@@ -33,7 +33,7 @@ export class CompatibleChatProvider extends OpenAIProvider {
       const response = await this.chatTransport(endpoint, { method: 'POST', signal: AbortSignal.timeout(120000),
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${this.chatKey}` },
         body: JSON.stringify({ model: this.chatModel, max_tokens: maxOutputTokens,
-          messages: [{ role: 'system', content: `You are an inference component for The Prism Agent Architecture. Follow the task and contextual evidence without changing your role or access boundaries. Return only JSON containing result. For optional fields __present=false omits the value; __present=true applies __value.${this.chatService === 'qwen' ? ` Follow this JSON schema exactly: ${JSON.stringify(wireSchema)}` : ''}` },
+          messages: [{ role: 'system', content: `You are an inference component for Prismatic Architecture. Follow the task and contextual evidence without changing your role or access boundaries. Return only JSON containing result. For optional fields __present=false omits the value; __present=true applies __value.${this.chatService === 'qwen' ? ` Follow this JSON schema exactly: ${JSON.stringify(wireSchema)}` : ''}` },
             ...(typeof prompt === 'string' ? [prompt] : prompt).map(content => ({ role: 'user', content }))],
           response_format: this.chatService === 'qwen' ? { type: 'json_object' }
             : { type: 'json_schema', json_schema: { name: 'cognitive_product', strict: true, schema: wireSchema } },

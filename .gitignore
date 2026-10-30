@@ -33,7 +33,7 @@ node_modules/
 *.sqlite-shm
 *.sqlite-wal
 
-# The Prism Agent Architecture generated workspace data
+# Prismatic Architecture generated workspace data
 workspace/agents/*
 workspace/runs/*
 workspace/histories/*

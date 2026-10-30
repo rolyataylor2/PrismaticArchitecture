@@ -118,7 +118,7 @@ See [theory](docs/theory/README.md), [prediction development](docs/development/P
 
 ## Installation and quick start
 
-Requires **Node.js 24 or later** and npm. From a checkout of this repository:
+Requires **Node.js 24 or later** and npm. The project checkout is named `PrismaticArchitecture` (formerly `AI_Parts_Wrapper`). From inside that directory:
 
 ```sh
 npm install

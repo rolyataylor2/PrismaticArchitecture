@@ -13,7 +13,7 @@ import { loadLocalEnvironment, projectEnvironmentValue } from '../../../packages
 import { promptResolver } from '../../../packages/sdk/src/prompt-settings.js';
 
 loadLocalEnvironment();
-const help = `The Prism Agent Architecture — local research CLI (default inference: deterministic/mock, not Jev)
+const help = `Prismatic Architecture — local research CLI (default inference: deterministic/mock, not Jev)
 Usage: npm run cli -- <command>
   agent list | agent create [name]
   chat <agent-id> [message]              interactive when message omitted

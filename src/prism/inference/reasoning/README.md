@@ -1,6 +1,6 @@
 # Generative Reasoning Inference
 
-This subsystem provides open-ended model reasoning required by The Prism Agent Architecture cognition.
+This subsystem provides open-ended model reasoning required by Prismatic Architecture cognition.
 
 Primary users include Parts, Self deliberation, Part adaptation, and memory reinterpretation.
 

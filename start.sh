@@ -7,7 +7,7 @@ cd "$SCRIPT_DIR"
 if [[ "${1:-}" == "--help" || "${1:-}" == "-h" ]]; then
   echo "Usage: ./start.sh"
   echo ""
-  echo "Runs the The Prism Agent Architecture server in watch mode with automatic restart on file changes"
+  echo "Runs the Prismatic Architecture server in watch mode with automatic restart on file changes"
   echo "and auto-recovery if the process terminates."
   echo ""
   echo "Environment variables:"

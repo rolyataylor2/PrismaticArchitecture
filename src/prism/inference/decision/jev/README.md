@@ -1,6 +1,6 @@
 # Jev Decision Adapter
 
-This directory will eventually adapt TypeSafe Jev to The Prism Agent Architecture's decision-inference interface.
+This directory will eventually adapt TypeSafe Jev to Prismatic Architecture's decision-inference interface.
 
 Jev should remain behind this adapter.
 

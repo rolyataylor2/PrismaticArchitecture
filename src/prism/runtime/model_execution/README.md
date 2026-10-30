@@ -1,6 +1,6 @@
 # Model Execution Runtime
 
-This subsystem coordinates model calls required by one The Prism Agent Architecture cognitive cycle.
+This subsystem coordinates model calls required by one Prismatic Architecture cognitive cycle.
 
 It is orchestration infrastructure, not cognition itself.
 

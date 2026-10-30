@@ -1,6 +1,6 @@
 # Cognitive Access
 
-The Prism Agent Architecture deliberately limits what different cognitive entities may directly access.
+Prismatic Architecture deliberately limits what different cognitive entities may directly access.
 
 ## Part access
 

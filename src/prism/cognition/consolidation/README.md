@@ -4,7 +4,7 @@ Consolidation is a slower offline developmental process, distinct from online/wa
 
 ## Preferred input and experience digestion
 
-Start from Part episodic memories and changes, activation and activation-spike traces, co-activation, prediction context/evaluations and repeated confirmations or errors, meaningful thoughts, emotional charge, repeated referents and triggers, associations, conflict, and Identity incongruity. Raw world/audit history is secondary evidence, not a psychologically uniform nightly input. The Prism Agent Architecture digests experiences: ordinary cognition forms persistent subjective structures, then sleep primarily processes those already digested traces. **Digest first; re-open rarely.**
+Start from Part episodic memories and changes, activation and activation-spike traces, co-activation, prediction context/evaluations and repeated confirmations or errors, meaningful thoughts, emotional charge, repeated referents and triggers, associations, conflict, and Identity incongruity. Raw world/audit history is secondary evidence, not a psychologically uniform nightly input. Prismatic Architecture digests experiences: ordinary cognition forms persistent subjective structures, then sleep primarily processes those already digested traces. **Digest first; re-open rarely.**
 
 ## Conceptual pipeline
 

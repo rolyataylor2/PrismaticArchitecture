@@ -1,6 +1,6 @@
 # Context Assembly
 
-Context Assembly constructs inference contexts while preserving The Prism Agent Architecture cognitive boundaries. Different cognitive roles receive different context.
+Context Assembly constructs inference contexts while preserving Prismatic Architecture cognitive boundaries. Different cognitive roles receive different context.
 
 ## Activator context
 

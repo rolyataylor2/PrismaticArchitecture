@@ -1,6 +1,6 @@
 # Self Arbitration
 
-Self arbitration is the bounded selection stage of The Prism Agent Architecture cognition. The initial implementation uses Jev. Self is unmotivated, world-blind, and Identity-guided.
+Self arbitration is the bounded selection stage of Prismatic Architecture cognition. The initial implementation uses Jev. Self is unmotivated, world-blind, and Identity-guided.
 
 It may receive core Identity, an active Identity mask, Part bids, arguments, predictions, uncertainty, and permitted deliberation information. It must not receive WorldState.
 

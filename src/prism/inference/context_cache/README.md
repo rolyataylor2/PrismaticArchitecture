@@ -4,7 +4,7 @@ This subsystem concerns reuse of inference context across compatible calls. The 
 
 ## Provider-neutral design
 
-Different providers may implement context reuse through automatic prefix caching, explicit cached blocks, reusable sessions, or local-model KV reuse. The Prism Agent Architecture should expose enough context structure for provider adapters to exploit these capabilities without making cognition provider-specific.
+Different providers may implement context reuse through automatic prefix caching, explicit cached blocks, reusable sessions, or local-model KV reuse. Prismatic Architecture should expose enough context structure for provider adapters to exploit these capabilities without making cognition provider-specific.
 
 ## Cache domains
 

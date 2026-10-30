@@ -1,6 +1,6 @@
-# The Prism Agent Architecture Architecture
+# Prismatic Architecture Architecture
 
-This directory describes the architectural meaning of The Prism Agent Architecture.
+This directory describes the architectural meaning of Prismatic Architecture.
 
 Current naming and migration compatibility are defined in [Project Naming](PROJECT_NAMING.md).
 
@@ -8,7 +8,7 @@ These documents explain how the major systems fit together without prescribing o
 
 The distinction is intentional.
 
-The Prism Agent Architecture is an experimental architecture and many implementation mechanisms are expected to change.
+Prismatic Architecture is an experimental architecture and many implementation mechanisms are expected to change.
 
 ## Experience and memory
 
