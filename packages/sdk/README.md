@@ -1,3 +1,7 @@
+## Disposition intuition (ADR 0183)
+
+Optional default-off first-observation-pass intuition reuses a sleep-compiled conditional thought and optional bid after independent applicability checking. Settings → Activation controls use and threshold (default 3, range 0–4; unknown support always falls back). Sleep separately enables build/review with a default budget of 12 (range 1–100), reconstructing each scope normally from subjective rehearsal and recalled memories. Versions and source lineage are preserved; later passes and Self inquiry use ordinary cognition. Temporary relevance scaffolds remain excluded.
+
 ## Embodied intention boundary
 
 ## Memory-inferred beliefs (ADR 0179)

@@ -376,6 +376,8 @@ const fieldDescriptions: Record<string, string> = {
   'Speaking': 'Allow selected Say and Ask actions to produce text replies.',
   'Tool execution': 'Run native MCP tool steps with verification, background jobs, skills and checkpoint support. Tool grants and their settings still apply.',
   'Evaluate activation of dispositions that are thinking': 'Include busy dispositions in scoring. Their latest measured activation changes; their running thought continues unchanged.',
+  'Use sleep-compiled intuitions on first activation': 'Use a learned conditional thought and optional bid on the first pass of each observation when applicability is supported.',
+  'Intuition applicability threshold': 'Experimental minimum support: default 3, range 0–4. Unknown support always requires fresh cognition.',
   'Maximum concurrent thoughts': 'Limit running scope inference across this Agent. Each disposition can run only one job at a time.',
   'Maximum queued thoughts': 'Bound waiting inference jobs. New context replaces queued context only for the same disposition and kind of work.',
   'Activation passes per observation': 'Count the initial activation and later attention or recruitment assessments. At the limit, pause new activation and finish accepted thoughts.',
@@ -2513,6 +2515,13 @@ async function renderDispositionInfo(dispositionId: string, target: HTMLElement)
       inspectorSection('Activation associations', dispositionAssociations(item).map(associationLabel)),
       inspectorSection('Memory evidence', item.memoryIds.map(id => state!.memories.find(memory => memory.id === id)?.gist ?? id)),
       node('p', `Activation threshold: ${item.threshold.toFixed(3)} (${thresholdKind}) · Long-term interest: ${(item.longTermInterest ?? 0).toFixed(3)} · Short-term interest: ${(item.shortTermInterest ?? 0).toFixed(3)} · ${item.active ? 'Active' : 'Inactive'} · ${item.temporary ? 'Temporary' : 'Durable'}`), details('Disposition record', version));
+    if (item.intuition) entry.append(inspectorSection('Sleep-compiled intuition', [
+      item.intuition.reaction.thought, `Interpretation: ${item.intuition.reaction.interpretation}`,
+      `Applies when: ${item.intuition.reaction.conditions.join('; ')}`,
+      ...item.intuition.reaction.exceptions.map(exception => `Reconsider when: ${exception}`),
+      item.intuition.reaction.proposal ? `Proposed action: ${item.intuition.reaction.proposal.action.text}` : 'Thought only · no bid',
+      `Sleep: ${item.intuition.runId} · ${readableDate(item.intuition.builtAt)}`, item.intuition.reason,
+    ]));
     if (item.scaffold) entry.append(inspectorSection('Temporary Prediction-Bound Disposition', [
       `Hypothesis: ${item.sourcePredictionId} · version ${item.scaffold.hypothesisVersion}`,
       `Origin: ${item.scaffold.createdCycle} · thread ${item.scaffold.threadId ?? 'unthreaded'}`,
@@ -3272,8 +3281,17 @@ function activationSettings(): void {
   const panel = card('Part activation');
   panel.append(node('p', 'JEV scores dispositions and memory relevance. Code assembles independent scopes; Parts form and think in parallel. Primitives are configured separately and do not participate in cognition.', 'muted'));
   content.append(panel);
-  void api<{ dispositionInterests: import('../../../packages/core/src/disposition-interest.js').DispositionInterestSettings; includeProcessingDispositions: boolean; maxConcurrentThoughts: number; maxQueuedThoughts: number; activationPassLimit: number | null; memorySearchEnabled: boolean; memoryRelevanceThreshold: number; memoryRecallLimit: number | null; vectorSearchEnabled: boolean; reevaluateAfterDeliberation: boolean; primitivesFirst: boolean }>(`agents/${agentId}/activation-settings`).then(configuration => {
+  void api<{ intuitionEnabled: boolean; intuitionThreshold: number; dispositionInterests: import('../../../packages/core/src/disposition-interest.js').DispositionInterestSettings; includeProcessingDispositions: boolean; maxConcurrentThoughts: number; maxQueuedThoughts: number; activationPassLimit: number | null; memorySearchEnabled: boolean; memoryRelevanceThreshold: number; memoryRecallLimit: number | null; vectorSearchEnabled: boolean; reevaluateAfterDeliberation: boolean; primitivesFirst: boolean }>(`agents/${agentId}/activation-settings`).then(configuration => {
     if (agentId !== selectedAgent || settingsSection !== 'Activation' || !panel.isConnected) return;
+    const intuitionCard = card('Intuition'); panel.after(intuitionCard);
+    const intuitionLabel = node('label', 'Use sleep-compiled intuitions on first activation ');
+    const intuitionEnabled = node('input'); intuitionEnabled.type = 'checkbox'; intuitionEnabled.checked = configuration.intuitionEnabled;
+    intuitionLabel.append(intuitionEnabled);
+    const intuitionThresholdLabel = node('label', 'Intuition applicability threshold (0–4) ');
+    const intuitionThreshold = node('input'); intuitionThreshold.type = 'number'; intuitionThreshold.min = '0'; intuitionThreshold.max = '4'; intuitionThreshold.step = '0.1'; intuitionThreshold.value = String(configuration.intuitionThreshold);
+    intuitionThresholdLabel.append(intuitionThreshold);
+    intuitionCard.append(intuitionLabel, intuitionThresholdLabel, node('p', 'Default off. A matching learned thought and optional bid can replace fresh Part cognition on the first activation pass of an observation. Later passes and Self debate use normal reconstruction. Uncertain, stale or incompatible reactions fall back to thinking.', 'muted'),
+      node('p', 'Experimental applicability threshold: default 3. Higher values require stronger support. Unknown support (2 or below) always falls back to thinking. Build and review intuitions separately in Sleep.', 'muted'));
     const interests = card('Disposition interests'); panel.after(interests);
     interests.append(node('p', 'Self selections gently strengthen their owning dispositions. Activation alone does not. Interests and thresholds stay hidden from Self and the activation scorer.', 'muted'),
       node('p', 'Threshold = clamp(2 − long-term weight × long-term interest − short-term weight × short-term interest, 1.4, 2.35). Half-lives use elapsed experience time, not activation passes.', 'muted'));
@@ -3335,8 +3353,8 @@ function activationSettings(): void {
       button('Resume activation', async () => { await api(`agents/${agentId}/cognition-control`, 'POST', { threadId: streamThread, directive: 'resume' }); await loadStream(); }, true));
     void loadStream().catch(showError);
     settingsSaveControl(button('Save activation settings', async () => {
-      for (const input of [...Object.values(interestControls), limit, concurrency, queue, passes]) if (!input.reportValidity()) return;
-      const saved = await api<AgentSnapshot['activationSettings']>(`agents/${agentId}/activation-settings`, 'PATCH', { dispositionInterests: Object.fromEntries(Object.entries(interestControls).map(([key, input]) => [key, Number(input.value)])), memoryRelevanceThreshold: Number(threshold.value), memoryRecallLimit: limit.value === '' ? null : Number(limit.value), includeProcessingDispositions: processing.checked, maxConcurrentThoughts: Number(concurrency.value), maxQueuedThoughts: Number(queue.value), activationPassLimit: passes.value === '' ? null : Number(passes.value) });
+      for (const input of [...Object.values(interestControls), intuitionThreshold, limit, concurrency, queue, passes]) if (!input.reportValidity()) return;
+      const saved = await api<AgentSnapshot['activationSettings']>(`agents/${agentId}/activation-settings`, 'PATCH', { intuitionEnabled: intuitionEnabled.checked, intuitionThreshold: Number(intuitionThreshold.value), dispositionInterests: Object.fromEntries(Object.entries(interestControls).map(([key, input]) => [key, Number(input.value)])), memoryRelevanceThreshold: Number(threshold.value), memoryRecallLimit: limit.value === '' ? null : Number(limit.value), includeProcessingDispositions: processing.checked, maxConcurrentThoughts: Number(concurrency.value), maxQueuedThoughts: Number(queue.value), activationPassLimit: passes.value === '' ? null : Number(passes.value) });
       if (selectedAgent === agentId && state) state.activationSettings = saved;
       notice.textContent = 'Activation settings saved.';
     }));

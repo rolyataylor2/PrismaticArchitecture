@@ -255,6 +255,18 @@ export class SqliteStore implements Store {
       }
       if (kind === 'disposition') {
         const state = parsed as EntityMap['disposition'];
+        if (state.intuition) {
+          if (state.temporary) throw new Error('Temporary relevance scaffolds cannot own intuition psychology');
+          const run = this.consolidations(state.agentId).find(run => run.id === state.intuition!.runId);
+          if (!run) throw new Error('Intuition requires same-Agent sleep provenance');
+          for (const reference of state.intuition.sourceMemories) {
+            const source = this.versions('memory', reference.id).find(record => record.state.version === reference.version)?.state;
+            if (!source || source.agentId !== state.agentId) throw new Error('Intuition source memory ownership/version mismatch');
+          }
+          const available = new Set(state.intuition.sourceMemories.map(reference => reference.id));
+          if ([...state.intuition.formation.evidenceMemoryIds, ...state.intuition.formation.counterevidenceMemoryIds].some(id => !available.has(id)))
+            throw new Error('Intuition formation requires selected source memories');
+        }
         for (const parentId of state.prerequisites) {
           if (parentId === state.id || this.get('disposition', parentId).agentId !== state.agentId) throw new Error('Invalid disposition prerequisite');
         }
@@ -852,17 +864,17 @@ export class SqliteStore implements Store {
       this.#db.prepare('INSERT INTO primitive_settings_history VALUES(?,?,?,?)').run(agentId, validated.revision, JSON.stringify(validated), now());
     });
   }
-  agentActivationSettings(agentId: string): { dispositionInterests?: import('../../core/src/disposition-interest.js').DispositionInterestSettings; vectorSearchEnabled: boolean; memorySearchEnabled?: boolean; memoryRelevanceThreshold?: number; memoryRecallLimit?: number | null; includeProcessingDispositions?: boolean; maxConcurrentThoughts?: number; maxQueuedThoughts?: number; activationPassLimit?: number | null; primitivesFirst?: boolean; reevaluateAfterDeliberation?: boolean } {
+  agentActivationSettings(agentId: string): { intuitionEnabled?: boolean; intuitionThreshold?: number; dispositionInterests?: import('../../core/src/disposition-interest.js').DispositionInterestSettings; vectorSearchEnabled: boolean; memorySearchEnabled?: boolean; memoryRelevanceThreshold?: number; memoryRecallLimit?: number | null; includeProcessingDispositions?: boolean; maxConcurrentThoughts?: number; maxQueuedThoughts?: number; activationPassLimit?: number | null; primitivesFirst?: boolean; reevaluateAfterDeliberation?: boolean } {
     this.get('agent', agentId);
     const row = this.#db.prepare('SELECT continuous_settings, memory_search_enabled, memory_relevance_threshold, memory_recall_limit, vector_search_enabled, reevaluate_after_deliberation, primitives_first FROM agent_activation_settings WHERE agent_id = ?').get(agentId);
-    return { ...{ includeProcessingDispositions: false, maxConcurrentThoughts: 4, maxQueuedThoughts: 100, activationPassLimit: 1, dispositionInterests: AgentActivationSettingsSchema.shape.dispositionInterests.parse(undefined) }, ...(row ? JSON.parse(String(row.continuous_settings)) : {}), memorySearchEnabled: row ? row.memory_search_enabled === 1 : false, memoryRelevanceThreshold: row ? Number(row.memory_relevance_threshold) : 0.5, memoryRecallLimit: row ? row.memory_recall_limit === null ? null : Number(row.memory_recall_limit) : 12, vectorSearchEnabled: row ? row.vector_search_enabled === 1 : true, reevaluateAfterDeliberation: row ? row.reevaluate_after_deliberation === 1 : false, primitivesFirst: row ? row.primitives_first === 1 : false };
+    return { ...{ intuitionEnabled: false, intuitionThreshold: 3, includeProcessingDispositions: false, maxConcurrentThoughts: 4, maxQueuedThoughts: 100, activationPassLimit: 1, dispositionInterests: AgentActivationSettingsSchema.shape.dispositionInterests.parse(undefined) }, ...(row ? JSON.parse(String(row.continuous_settings)) : {}), memorySearchEnabled: row ? row.memory_search_enabled === 1 : false, memoryRelevanceThreshold: row ? Number(row.memory_relevance_threshold) : 0.5, memoryRecallLimit: row ? row.memory_recall_limit === null ? null : Number(row.memory_recall_limit) : 12, vectorSearchEnabled: row ? row.vector_search_enabled === 1 : true, reevaluateAfterDeliberation: row ? row.reevaluate_after_deliberation === 1 : false, primitivesFirst: row ? row.primitives_first === 1 : false };
   }
-  saveAgentActivationSettings(agentId: string, settings: { dispositionInterests?: import('../../core/src/disposition-interest.js').DispositionInterestSettings; vectorSearchEnabled: boolean; memorySearchEnabled?: boolean; memoryRelevanceThreshold?: number; memoryRecallLimit?: number | null; includeProcessingDispositions?: boolean; maxConcurrentThoughts?: number; maxQueuedThoughts?: number; activationPassLimit?: number | null; primitivesFirst?: boolean; reevaluateAfterDeliberation?: boolean }): void {
+  saveAgentActivationSettings(agentId: string, settings: { intuitionEnabled?: boolean; intuitionThreshold?: number; dispositionInterests?: import('../../core/src/disposition-interest.js').DispositionInterestSettings; vectorSearchEnabled: boolean; memorySearchEnabled?: boolean; memoryRelevanceThreshold?: number; memoryRecallLimit?: number | null; includeProcessingDispositions?: boolean; maxConcurrentThoughts?: number; maxQueuedThoughts?: number; activationPassLimit?: number | null; primitivesFirst?: boolean; reevaluateAfterDeliberation?: boolean }): void {
     this.get('agent', agentId);
     const validated = AgentActivationSettingsSchema.parse(settings);
     this.transaction(() => this.#db.prepare(`INSERT INTO agent_activation_settings(agent_id,vector_search_enabled,reevaluate_after_deliberation,primitives_first,memory_search_enabled,memory_relevance_threshold,memory_recall_limit,continuous_settings) VALUES(?,?,?,?,?,?,?,?)
       ON CONFLICT(agent_id) DO UPDATE SET vector_search_enabled=excluded.vector_search_enabled, reevaluate_after_deliberation=excluded.reevaluate_after_deliberation, primitives_first=excluded.primitives_first, memory_search_enabled=excluded.memory_search_enabled, memory_relevance_threshold=excluded.memory_relevance_threshold, memory_recall_limit=excluded.memory_recall_limit, continuous_settings=excluded.continuous_settings`)
-      .run(agentId, validated.vectorSearchEnabled ? 1 : 0, validated.reevaluateAfterDeliberation ? 1 : 0, validated.primitivesFirst ? 1 : 0, validated.memorySearchEnabled ? 1 : 0, validated.memoryRelevanceThreshold, validated.memoryRecallLimit, JSON.stringify({ dispositionInterests: validated.dispositionInterests, includeProcessingDispositions: validated.includeProcessingDispositions, maxConcurrentThoughts: validated.maxConcurrentThoughts, maxQueuedThoughts: validated.maxQueuedThoughts, activationPassLimit: validated.activationPassLimit })));
+      .run(agentId, validated.vectorSearchEnabled ? 1 : 0, validated.reevaluateAfterDeliberation ? 1 : 0, validated.primitivesFirst ? 1 : 0, validated.memorySearchEnabled ? 1 : 0, validated.memoryRelevanceThreshold, validated.memoryRecallLimit, JSON.stringify({ intuitionEnabled: validated.intuitionEnabled, intuitionThreshold: validated.intuitionThreshold, dispositionInterests: validated.dispositionInterests, includeProcessingDispositions: validated.includeProcessingDispositions, maxConcurrentThoughts: validated.maxConcurrentThoughts, maxQueuedThoughts: validated.maxQueuedThoughts, activationPassLimit: validated.activationPassLimit })));
   }
   agentProviderConnections(agentId: string): { provider: string; encryptedApiKey: string; baseUrl?: string | null }[] {
     this.get('agent', agentId);

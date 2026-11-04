@@ -1,3 +1,4 @@
+import { intuitionDefinition } from './intuition.js';
 import { activationDisposition, interestDisposition, DispositionInterestSettingsSchema } from './disposition-interest.js';
 import { validateActionSpace } from './embodied-action.js';
 import { ThoughtJobs, type ThoughtScope, type ThoughtJob } from './thought-jobs.js';
@@ -25,7 +26,7 @@ export type DispositionAssessment = {
 };
 
 export type ConstructedCycle = { world: WorldState; threadId?: string; memories: Memory[]; parts: Part[];
-  generatedCognition: Record<string, { worldId: string; output: Cognition; durationMs: number; inferenceSource?: import('./contracts.js').InferenceSource }>;
+  generatedCognition: Record<string, { worldId: string; output: Cognition; durationMs: number; intuition?: { runId: string; dispositionVersion: number }; inferenceSource?: import('./contracts.js').InferenceSource }>;
   recalledMemoryIds: Record<string, string[]>; dispositions: Disposition[];
   dispositionBindings: { entityId: string; dispositionId: string }[] };
 
@@ -101,6 +102,8 @@ export class ConstructedCognition {
       throw new InfrastructureError(task, 'Sleep review requires one prediction and selected subjective memories, never raw worlds or private state');
     if (task === 'experiential_formation' && (input.workingParts || input.identity || input.dispositionBindings || input.memory || input.question))
       throw new InfrastructureError(task, 'Experiential formation receives committed subjective memories and relevance structures only');
+    if (input.intuitionContext && task !== 'sleep_intuition') throw new InfrastructureError(task, 'Intuition review context is sleep-only');
+    if (task === 'sleep_intuition' && (!input.intuitionContext || input.world || input.workingParts || input.predictions || input.identity || input.dispositions?.length !== 1)) throw new InfrastructureError(task, 'Intuition review requires one assembled scope and recalled memories, without raw world or Identity');
     if (input.synthesisPolicy && task !== 'memory_synthesis') throw new InfrastructureError(task, 'Synthesis detail policy is reserved for offline memory synthesis');
     if (task === 'memory_synthesis' && (input.workingParts || input.identity || input.dispositionBindings || input.memory || input.question || input.dispositions?.length !== 1))
       throw new InfrastructureError(task, 'Memory synthesis receives one disposition and selected subjective evidence only');
@@ -118,6 +121,7 @@ export class ConstructedCognition {
       ...(input.dispositionBindings ? { dispositionBindings: input.dispositionBindings } : {}),
       ...(input.memories ? { memories: input.memories.map(memory => task === 'sleep_prediction_review' && memory.synthesis
         ? { ...memoryWithoutFormationAffect(memory), synthesis: memory.synthesis } : memoryWithoutFormationAffect(memory)) } : {}), ...(input.memory ? { memory: memoryWithoutFormationAffect(input.memory) } : {}),
+      ...(input.intuitionContext ? { intuitionContext: input.intuitionContext } : {}),
       ...(input.workingParts ? { workingParts: input.workingParts } : {}),
       ...(input.hypothesis ? { hypothesis: input.hypothesis } : {}),
       ...(input.laterEvidence ? { laterEvidence: input.laterEvidence } : {}),
@@ -276,7 +280,7 @@ export class ConstructedCognition {
     this.assessments.set(assessment, { world, threadId: threadId ?? null, inquiry: inquiry ?? null });
     return assessment;
   }
-  async prepare(world: WorldState, threadId?: string, recruitment?: { question: string; participatingDispositionIds: string[]; temporaryBudget?: number }, assessment?: DispositionAssessment, onCompleted?: (state: ConstructedCycle) => void): Promise<ConstructedCycle> {
+  async prepare(world: WorldState, threadId?: string, recruitment?: { question: string; participatingDispositionIds: string[]; temporaryBudget?: number }, assessment?: DispositionAssessment, onCompleted?: (state: ConstructedCycle) => void, intuitionFirstPass = true): Promise<ConstructedCycle> {
     const agentId = world.agentId;
     const workingParts = this.store.list('part', agentId).filter(part => part.instance
       && !part.instance.retirement && part.lifecycle === 'active' && part.instance.threadId === (threadId ?? null));
@@ -285,7 +289,6 @@ export class ConstructedCognition {
     if (!issued || issued.world !== world || issued.threadId !== (threadId ?? null) || issued.inquiry !== (recruitment?.question ?? null))
       throw new InfrastructureError('disposition_activation', 'Assessment must belong to this runtime and identical snapshot, thread and inquiry');
     const { scores } = assessed;
-    const openPredictions = this.store.list('prediction', agentId).filter(prediction => prediction.status === 'open');
     const bindings = assessed.bindings.filter(binding => !recruitment?.participatingDispositionIds.includes(binding.disposition.id));
     const qualifiedBindings = bindings.filter(binding => scores.some(score => score.partId === binding.disposition.id && score.score >= binding.disposition.threshold));
     const temporaryBudget = recruitment?.temporaryBudget ?? this.maxTemporaryParts;
@@ -303,7 +306,6 @@ export class ConstructedCognition {
     if (qualifiedTemporary.length) this.inspection.emit(agentId, world.cycleId, 'construction.temporary_scope_budget', {
       limit: temporaryBudget, activeScopeIds: qualifiedTemporary.map(binding => binding.disposition.id),
       admittedScopeIds: [...admittedTemporary], deferredScopeIds: qualifiedTemporary.filter(binding => !admittedTemporary.has(binding.disposition.id)).map(binding => binding.disposition.id) });
-    const autobiography = this.store.list('memory', agentId).map(ordinaryMemory);
     const settings = this.store.agentActivationSettings(agentId);
     const groups = activeBindings.length ? activeBindings : recruitment || this.jobs(agentId).activeCount ? [] : [{ disposition: null, entityId: 'fallback_self' }];
     // Freeze every assembly before inference. Model output cannot select continuity or expose another scope's private state.
@@ -314,12 +316,11 @@ export class ConstructedCognition {
       if (matches.length > 1) throw new InfrastructureError('part_cognition', 'A scope must have one current working instance');
       return { ...group, current: matches[0] ?? null };
     });
-    const identity = this.store.get('identity', agentId);
     const generatedCognition: ConstructedCycle['generatedCognition'] = {};
     const recalledMemoryIds: Record<string, string[]> = {};
     const parts: Part[] = [];
-    const commitProduct = ({ assembly, selected, product, durationMs }: {
-      assembly: typeof assemblies[number]; selected: Memory[]; product: z.infer<typeof PartGenerationSchema>; durationMs: number;
+    const commitProduct = ({ assembly, selected, product, durationMs, intuition }: {
+      assembly: typeof assemblies[number]; selected: Memory[]; product: z.infer<typeof PartGenerationSchema>; durationMs: number; intuition?: { runId: string; dispositionVersion: number };
     }) => {
       const part = this.inspection.atomic(() => {
         const formation = product.formation;
@@ -332,16 +333,16 @@ export class ConstructedCognition {
             interpretation: formation.interpretation, evidenceMemoryIds: formation.evidenceMemoryIds,
             counterevidenceMemoryIds: formation.counterevidenceMemoryIds, dispositionBindings, retirement: null },
         };
-        const change = { origin: 'organic_cognition' as const, reason: 'Assembled scope perspective from disposition and chronological memories', sourceIds: [world.id, ...selected.map(memory => memory.id)] };
+        const change = { origin: 'organic_cognition' as const, reason: intuition ? 'Materialized sleep-compiled intuition owner without fresh cognition' : 'Assembled scope perspective from disposition and chronological memories', sourceIds: [world.id, ...selected.map(memory => memory.id)] };
         const part = assembly.current
           ? this.mutations.patch(assembly.current.id, assembly.current.version, fields, change, world.cycleId)
           : this.mutations.create(agentId, { ...fields, temporary: true, lifecycle: 'active', mode: 'perspective',
             cognitiveCharacteristics: [], associations: [], lineage: [], provenance: change.sourceIds.slice(0, 200) }, change);
         parts.push(part);
         const inferenceSource = this.inferenceSources.get(product);
-        generatedCognition[part.id] = { worldId: world.id, output: product.cognition, durationMs, ...(inferenceSource ? { inferenceSource } : {}) };
+        generatedCognition[part.id] = { worldId: world.id, output: product.cognition, durationMs, ...(intuition ? { intuition } : {}), ...(inferenceSource ? { inferenceSource } : {}) };
         recalledMemoryIds[part.id] = selected.map(memory => memory.id);
-        this.inspection.emit(agentId, world.cycleId, 'construction.generated', { partId: part.id, result: product });
+        this.inspection.emit(agentId, world.cycleId, 'construction.generated', { partId: part.id, result: product, ...(intuition ? { intuition } : {}) });
         for (const selectedMemory of selected) {
           const memory = this.store.get('memory', selectedMemory.id);
           if ((memory.referencingPartIds ?? (memory.partId ? [memory.partId] : [])).includes(part.id)) continue;
@@ -361,42 +362,10 @@ export class ConstructedCognition {
     const settled = await Promise.allSettled(assemblies.map(assembly => this.scheduleJob({
       agentId, threadId: threadId ?? null, dispositionId: assembly.disposition?.id ?? '__identity_fallback__', worldId: world.id,
       run: async () => {
-      const recallScores = await this.judge({ task: 'memory_accessibility', agentId, world,
-        candidates: autobiography.filter(memory => !assembly.disposition?.suppressedMemoryIds?.includes(memory.id)).map(memory => ({ id: memory.id,
-          question: 'Could this lived episode materially inform this disposition perspective, including contrary evidence? Score independently 0–4.',
-          context: { memory, disposition: assembly.disposition, scope: assembly.entityId,
-            ...(recruitment ? { inquiry: recruitment.question } : {}),
-            formedAt: this.store.versions('memory', memory.id)[0]?.at ?? null } })) });
-      const ranked = recallScores.filter(score => score.score / 4 >= (settings.memoryRelevanceThreshold ?? 0.5)).sort((a, b) => b.score - a.score);
-      const selected = (settings.memoryRecallLimit == null ? ranked : ranked.slice(0, settings.memoryRecallLimit))
-        .map(score => autobiography.find(memory => memory.id === score.partId)!)
-        .sort((a, b) => (this.store.versions('memory', a.id)[0]?.at ?? '').localeCompare(this.store.versions('memory', b.id)[0]?.at ?? ''));
-      const started = performance.now();
-      const product = await this.infer('part_cognition', { agentId, world, memories: selected,
-        ...(recruitment ? { question: recruitment.question } : {}),
-        dispositions: assembly.disposition ? [assembly.disposition] : [],
-        dispositionBindings: assembly.disposition ? [{ entityId: assembly.entityId, dispositionId: assembly.disposition.id }] : [],
-        // Beliefs are inferred afresh from recalled memory, not inherited as generation evidence.
-        workingParts: assembly.current ? [{ ...assembly.current, beliefs: [] }] : [],
-        predictions: openPredictions.filter(prediction => prediction.partId === assembly.current?.id),
-        ...(!assembly.disposition ? { identity: { ...identity, traits: identity.traits.filter(trait => trait.role === 'self_definition') } } : {}),
-      });
-      const available = new Set(selected.map(memory => memory.id));
-      if (!selected.length && (product.formation.beliefs.length || product.cognition.beliefs?.length))
-        throw new InfrastructureError('part_cognition', 'Belief inference requires a currently recalled past memory; direct observations belong in interpretation');
-      if ([...product.formation.evidenceMemoryIds, ...product.formation.counterevidenceMemoryIds].some(memoryId => !available.has(memoryId)))
-        throw new InfrastructureError('part_cognition', 'Formation cited an unavailable memory');
-      if (product.cognition.prediction && openPredictions.some(prediction => prediction.partId === assembly.current?.id))
-        throw new InfrastructureError('part_cognition', 'Cannot stack another unresolved prediction');
-      const availablePredictions = new Set(openPredictions.filter(prediction => prediction.partId === assembly.current?.id).map(prediction => prediction.id));
-      if (product.cognition.affectProposals?.some(proposal => proposal.supportingPredictionIds.some(predictionId => !availablePredictions.has(predictionId))))
-        throw new InfrastructureError('part_cognition', 'Affect proposal cited an unavailable owning-Part prediction');
-      const proposal = product.cognition.proposal;
-      if (proposal?.type === 'navigate' && !world.experienced?.stanceHistory?.some(record => record.id === proposal.stateId))
-        throw new InfrastructureError('part_cognition', 'Navigation requires an available mediated stance');
-      if ((product.memoryReflection === null) !== (product.memoryGist === null))
-        throw new InfrastructureError('part_cognition', 'Memory reflection and gist must be supplied together');
-      const result = { assembly, selected, product, durationMs: performance.now() - started };
+      const intuition = !recruitment && intuitionFirstPass && assembly.disposition && settings.intuitionEnabled
+        ? await this.intuit(world, assembly.disposition) : null;
+      const reconstructed = intuition ?? await this.reconstruct(world, assembly.disposition, assembly.entityId, assembly.current, recruitment?.question);
+      const result = { assembly, ...reconstructed };
       commitProduct(result);
       return result;
     } })));
@@ -415,6 +384,82 @@ export class ConstructedCognition {
     return { world, ...(threadId ? { threadId } : {}), memories: freeze([...new Map(products.flatMap(product => product.selected).map(memory => [memory.id, memory])).values()]),
       parts, generatedCognition, recalledMemoryIds, dispositions: activeBindings.map(binding => binding.disposition),
       dispositionBindings: activeBindings.map(binding => ({ entityId: binding.entityId, dispositionId: binding.disposition.id })) };
+  }
+  private async intuit(world: WorldState, disposition: Disposition) {
+    const saved = disposition.intuition;
+    if (!saved || disposition.temporary) return null;
+    const started = performance.now();
+    let reason = 'Stored reaction applies to current experience';
+    let score: number | null = null;
+    const stale = saved.definition !== intuitionDefinition(disposition) || saved.sourceMemories.some(reference => {
+      const memory = this.store.list('memory', world.agentId).find(memory => memory.id === reference.id);
+      return !memory || memory.deleted || memory.version !== reference.version;
+    });
+    let accepted = false;
+    if (stale) reason = 'Disposition meaning or source memory changed; ordinary reconstruction required';
+    else {
+      const scores = await this.judge({ task: 'intuition_applicability', agentId: world.agentId, world, candidates: [{ id: disposition.id,
+        question: 'Does this learned conditional reaction fit this encounter without needing fresh interpretation? Missing support or meaningful new information scores at most 2. Check exceptions and whether the proposed behavior already happened. Do not treat stored thought as current evidence.',
+        context: { disposition: ordinaryDisposition(disposition), reaction: saved.reaction } }] });
+      score = scores[0]?.score ?? null;
+      accepted = score !== null && score > 2 && score >= (this.store.agentActivationSettings(world.agentId).intuitionThreshold ?? 3);
+      if (!accepted) reason = 'Reaction may be irrelevant or needs fresh interpretation';
+      if (accepted) try { validateActionSpace(world, saved.reaction.proposal); }
+      catch { accepted = false; reason = 'Stored action is incompatible with current action space'; }
+    }
+    this.inspection.emit(world.agentId, world.cycleId, 'intuition.checked', { dispositionId: disposition.id, runId: saved.runId, accepted, score, reason });
+    if (!accepted) return null;
+    const product: z.infer<typeof PartGenerationSchema> = { formation: saved.formation, memoryReflection: null, memoryGist: null,
+      cognition: { interpretation: `My learned intuition: ${saved.reaction.interpretation}`, thought: saved.reaction.thought,
+        affect: saved.reaction.affect, evidenceSummary: ['A familiar learned reaction; not a new observation.'],
+        proposal: saved.reaction.proposal } };
+    return { selected: [] as Memory[], product, durationMs: performance.now() - started,
+      intuition: { runId: saved.runId, dispositionVersion: disposition.version } };
+  }
+  async reconstruct(world: WorldState, disposition: Disposition | null, entityId: string, current: Part | null = null, question?: string) {
+    const agentId = world.agentId;
+    const assembly = { disposition, entityId, current };
+    const recruitment = question ? { question } : undefined;
+    const autobiography = this.store.list('memory', agentId).filter(memory => !memory.deleted).map(ordinaryMemory);
+    const settings = this.store.agentActivationSettings(agentId);
+    const identity = this.store.get('identity', agentId);
+    const openPredictions = this.store.list('prediction', agentId).filter(prediction => prediction.status === 'open');
+    const recallScores = await this.judge({ task: 'memory_accessibility', agentId, world,
+      candidates: autobiography.filter(memory => !assembly.disposition?.suppressedMemoryIds?.includes(memory.id)).map(memory => ({ id: memory.id,
+        question: 'Could this lived episode materially inform this disposition perspective, including contrary evidence? Score independently 0–4.',
+        context: { memory, disposition: assembly.disposition, scope: assembly.entityId,
+          ...(recruitment ? { inquiry: recruitment.question } : {}),
+          formedAt: this.store.versions('memory', memory.id)[0]?.at ?? null } })) });
+    const ranked = recallScores.filter(score => score.score / 4 >= (settings.memoryRelevanceThreshold ?? 0.5)).sort((a, b) => b.score - a.score);
+    const selected = (settings.memoryRecallLimit == null ? ranked : ranked.slice(0, settings.memoryRecallLimit))
+      .map(score => autobiography.find(memory => memory.id === score.partId)!)
+      .sort((a, b) => (this.store.versions('memory', a.id)[0]?.at ?? '').localeCompare(this.store.versions('memory', b.id)[0]?.at ?? ''));
+    const started = performance.now();
+    const product = await this.infer('part_cognition', { agentId, world, memories: selected,
+      ...(recruitment ? { question: recruitment.question } : {}),
+      dispositions: assembly.disposition ? [assembly.disposition] : [],
+      dispositionBindings: assembly.disposition ? [{ entityId: assembly.entityId, dispositionId: assembly.disposition.id }] : [],
+      workingParts: assembly.current ? [assembly.current] : [],
+      predictions: openPredictions.filter(prediction => prediction.partId === assembly.current?.id),
+      ...(!assembly.disposition ? { identity: { ...identity, traits: identity.traits.filter(trait => trait.role === 'self_definition') } } : {}),
+    });
+    const available = new Set(selected.map(memory => memory.id));
+    if (!selected.length && (product.formation.beliefs.length || product.cognition.beliefs?.length))
+      throw new InfrastructureError('part_cognition', 'Belief inference requires a currently recalled past memory; direct observations belong in interpretation');
+    if ([...product.formation.evidenceMemoryIds, ...product.formation.counterevidenceMemoryIds].some(memoryId => !available.has(memoryId)))
+      throw new InfrastructureError('part_cognition', 'Formation cited an unavailable memory');
+    if (product.cognition.prediction && openPredictions.some(prediction => prediction.partId === assembly.current?.id))
+      throw new InfrastructureError('part_cognition', 'Cannot stack another unresolved prediction');
+    const availablePredictions = new Set(openPredictions.filter(prediction => prediction.partId === assembly.current?.id).map(prediction => prediction.id));
+    if (product.cognition.affectProposals?.some(proposal => proposal.supportingPredictionIds.some(predictionId => !availablePredictions.has(predictionId))))
+      throw new InfrastructureError('part_cognition', 'Affect proposal cited an unavailable owning-Part prediction');
+    const proposal = product.cognition.proposal;
+    if (proposal?.type === 'navigate' && !world.experienced?.stanceHistory?.some(record => record.id === proposal.stateId))
+      throw new InfrastructureError('part_cognition', 'Navigation requires an available mediated stance');
+    if ((product.memoryReflection === null) !== (product.memoryGist === null))
+      throw new InfrastructureError('part_cognition', 'Memory reflection and gist must be supplied together');
+    return { selected, product, durationMs: performance.now() - started };
+
   }
   private commitReflection(part: Part, world: WorldState, product: z.infer<typeof PartGenerationSchema>, selected: Memory[]) {
     const reflection = product.memoryReflection;

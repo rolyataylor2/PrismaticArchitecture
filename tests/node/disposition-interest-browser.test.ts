@@ -20,11 +20,18 @@ test('interest settings and disposition editors save on desktop and fit mobile',
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
     await page.getByRole('tab', { name: 'Activation', exact: true }).click();
     await page.getByRole('heading', { name: 'Disposition interests', exact: true }).waitFor();
+    assert.equal(await page.getByLabel('Use sleep-compiled intuitions on first activation').isChecked(), false);
+    assert.equal(await page.getByLabel('Intuition applicability threshold (0–4)').inputValue(), '3');
+    await page.getByLabel('Use sleep-compiled intuitions on first activation').check();
+    await page.getByLabel('Intuition applicability threshold (0–4)').fill('3.5');
     assert.equal(await page.getByLabel('Long-term interest weight', { exact: true }).inputValue(), '0.45');
     await page.getByLabel('Long-term interest weight', { exact: true }).fill('0.4');
     await page.getByLabel('Short-term half-life (minutes)', { exact: true }).fill('20');
     await page.getByRole('button', { name: 'Save settings', exact: true }).click();
     await page.getByText('Activation settings saved.', { exact: true }).waitFor();
+    assert.equal(app.agentActivationSettings(agent.id).intuitionEnabled, true);
+    assert.equal(app.agentActivationSettings(agent.id).intuitionThreshold, 3.5);
+    await page.screenshot({ path: '/tmp/prism-intuition-settings-desktop.png', fullPage: true });
     assert.equal(app.agentActivationSettings(agent.id).dispositionInterests!.longTermWeight, 0.4);
     assert.equal(app.agentActivationSettings(agent.id).dispositionInterests!.shortTermHalfLifeMinutes, 20);
     await page.screenshot({ path: 'work/interest-settings-desktop.png', fullPage: true });

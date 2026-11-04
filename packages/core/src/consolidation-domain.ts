@@ -21,7 +21,7 @@ export type ConsolidationContext = {
   population: { id: string; name: string; mode: Part['mode']; triggers: string[] }[];
 };
 export const ReplayResultSchema = z.strictObject({ reason: Text, revision: MemorySchema.pick({ content: true, gist: true }).nullable() });
-export const SleepOptionsSchema = z.strictObject({ ...SynthesisPolicySchema.shape, ...SleepPredictionPolicySchema.shape, synthesizeMemories: z.boolean().default(false),
+export const SleepOptionsSchema = z.strictObject({ buildIntuitions: z.boolean().default(false), maxIntuitionReviews: z.number().int().min(1).max(100).default(12), ...SynthesisPolicySchema.shape, ...SleepPredictionPolicySchema.shape, synthesizeMemories: z.boolean().default(false),
   replaceSourceMemories: z.boolean().default(false) }).refine(options => !options.replaceSourceMemories || options.synthesizeMemories,
   'Source replacement requires memory synthesis');
 export type SleepOptions = z.infer<typeof SleepOptionsSchema>;
@@ -35,6 +35,7 @@ export type ConsolidationRun = {
   changes: { partId: string; proposal: DevelopmentProposal; accepted: boolean; explanation: string; beforeVersion: number; afterVersion: number; createdPartId: string | null }[];
   constructedLearning?: { dispositionIds: string[]; revisedMemoryIds: string[]; reason: string };
   options?: SleepOptions; synthesisReviews?: SleepSynthesisReview[];
+  intuitionReviews?: { dispositionId: string; status: 'created' | 'updated' | 'retained' | 'removed' | 'skipped'; reason: string; intuition?: import('./domain.js').Disposition['intuition'] | null }[];
   predictionReviews?: SleepPredictionReview[];
   error: string | null;
 };

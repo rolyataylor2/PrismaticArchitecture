@@ -128,3 +128,5 @@ ADR 0177 adds explicit source-attributed SDK and Simulation Test Identity initia
 - [0181 — Independent, contradiction-aware prediction evidence](0181-independent-contradiction-aware-prediction-evidence.md)
 
 - [0183 — Embodied session process boundary](0183-embodied-session-process-boundary.md)
+
+- [0183: Sleep-compiled disposition intuition](0183-sleep-compiled-disposition-intuition.md)

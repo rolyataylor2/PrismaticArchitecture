@@ -308,7 +308,7 @@ export class CognitiveRuntime {
         // Attach immediately: a provider failure can occur while another thought is still running.
         void completion.catch(() => {});
         completions.push(completion);
-      });
+      }, (this.streamCycles.get(cycle.id)?.passCount ?? 1) === 1);
       // Evidence and pending expressions remain eligible even when every scope is busy or deferred.
       if (!completions.length) completions.push(this.consume(cycle, world, prepared, threadId, activity));
     } catch (error) { preparationError = error; }
@@ -365,7 +365,7 @@ export class CognitiveRuntime {
         if (output.affectProposals?.some(proposal => proposal.supportingPredictionIds.some(predictionId => predictionId !== context.prediction?.id))) {
           throw new InfrastructureError('part_cognition', 'Affect proposal refers to an unavailable owning-Part prediction');
         }
-        const thoughtEvent = this.inspection.emit(agentId, context.world.cycleId, 'part.thought', { ...(generated.inferenceSource ? { inferenceSource: generated.inferenceSource } : {}), partId: context.part.id, partSnapshot: context.part, recalledMemoryIds: context.memories.map(memory => memory.id),
+        const thoughtEvent = this.inspection.emit(agentId, context.world.cycleId, 'part.thought', { ...(generated.intuition ? { intuition: generated.intuition } : {}), ...(generated.inferenceSource ? { inferenceSource: generated.inferenceSource } : {}), partId: context.part.id, partSnapshot: context.part, recalledMemoryIds: context.memories.map(memory => memory.id),
           predictionSnapshot: context.prediction, output, durationMs: generated.durationMs });
         let formedPrediction = null;
         if (output.prediction) {
@@ -558,6 +558,21 @@ export class CognitiveRuntime {
           return undefined;
         },
         answerContext: async (context: PartContext, question: string): Promise<PartContext> => {
+          const intuitive = this.store.eventsByType(agentId, ['part.thought'], [context.world.cycleId]).some(event =>
+            event.type === 'part.thought' && event.payload.partId === context.part.id && event.payload.intuition);
+          if (intuitive) {
+            const binding = context.part.instance?.dispositionBindings?.[0];
+            if (binding) {
+              const fresh = await this.constructed.reconstruct(context.world, this.store.get('disposition', binding.dispositionId), binding.entityId, context.part, question);
+              const formation = fresh.product.formation;
+              // Inquiry remains scoped to this owner and its original immutable snapshot.
+              context = freeze({ ...context, part: { ...context.part, name: formation.name, mission: formation.mission,
+                beliefs: formation.beliefs, strategies: formation.strategies, triggers: formation.triggers,
+                emotionalCharge: formation.affect || null, instance: { ...context.part.instance!, interpretation: formation.interpretation,
+                  evidenceMemoryIds: formation.evidenceMemoryIds, counterevidenceMemoryIds: formation.counterevidenceMemoryIds } },
+                memories: fresh.selected });
+            }
+          }
           if (!context.memories.length) return context;
           const recollection = await this.constructed.infer('effortful_recall', { agentId, question,
             memories: context.memories.map(memory => this.store.get('memory', memory.id)) });

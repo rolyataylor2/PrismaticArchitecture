@@ -99,7 +99,8 @@ export type EventPayloads = {
   'construction.admission': { worldId: string; inquiry: string | null; scopes: { dispositionId: string; score: number | null;
     threshold: number; status: 'admitted' | 'below_threshold' | 'budget_deferred' | 'already_participating' | 'busy' }[] };
   'construction.temporary_scope_budget': { limit: number; activeScopeIds: string[]; admittedScopeIds: string[]; deferredScopeIds: string[] };
-  'construction.generated': { partId: string; result: z.infer<typeof import('./constructed-domain.js').PartGenerationSchema> };
+  'intuition.checked': { dispositionId: string; runId: string; accepted: boolean; score: number | null; reason: string };
+  'construction.generated': { intuition?: { runId: string; dispositionVersion: number }; partId: string; result: z.infer<typeof import('./constructed-domain.js').PartGenerationSchema> };
   'construction.judgment_started': import('./constructed-domain.js').JudgmentInput;
   'runtime.validation': { inputEventId: string; task: string; contract: string; status: 'accepted' | 'rejected';
     issues: { path: string; code: string }[]; result: unknown };
@@ -129,7 +130,7 @@ export type EventPayloads = {
   'activation.part_activated': Activation;
   'activation.spike': Activation;
   'part.reasoning_started': { partId: string; provider: string };
-  'part.thought': { inferenceSource?: InferenceSource; partId: string; partSnapshot: Part; predictionSnapshot: Prediction | null; output: Cognition; durationMs: number; recalledMemoryIds?: string[] };
+  'part.thought': { intuition?: { runId: string; dispositionVersion: number }; inferenceSource?: InferenceSource; partId: string; partSnapshot: Part; predictionSnapshot: Prediction | null; output: Cognition; durationMs: number; recalledMemoryIds?: string[] };
   'prediction.formation_checked': { partId: string; shouldPredict: boolean; provider: string };
   'prediction.update_discarded': { predictionId: string; expectedVersion: number; currentVersion: number; worldId: string; operation: string; reason: string };
   'prediction.outcome_checked': { partId: string | null; predictionId: string; outcome: PredictionOutcome; provider: string };
@@ -235,8 +236,8 @@ export interface Store {
   saveIdentityAuthoringSettings(agentId: string, settings: import('./domain.js').IdentityAuthoringSettings): void;
   primitiveSettings(agentId: string): PrimitiveSettings;
   savePrimitiveSettings(agentId: string, settings: PrimitiveSettings, expectedRevision: number): void;
-  agentActivationSettings(agentId: string): { dispositionInterests?: import('./disposition-interest.js').DispositionInterestSettings; vectorSearchEnabled: boolean; memorySearchEnabled?: boolean; memoryRelevanceThreshold?: number; memoryRecallLimit?: number | null; includeProcessingDispositions?: boolean; maxConcurrentThoughts?: number; maxQueuedThoughts?: number; activationPassLimit?: number | null; primitivesFirst?: boolean; reevaluateAfterDeliberation?: boolean };
-  saveAgentActivationSettings(agentId: string, settings: { dispositionInterests?: import('./disposition-interest.js').DispositionInterestSettings; vectorSearchEnabled: boolean; memorySearchEnabled?: boolean; memoryRelevanceThreshold?: number; memoryRecallLimit?: number | null; includeProcessingDispositions?: boolean; maxConcurrentThoughts?: number; maxQueuedThoughts?: number; activationPassLimit?: number | null; primitivesFirst?: boolean; reevaluateAfterDeliberation?: boolean }): void;
+  agentActivationSettings(agentId: string): { intuitionEnabled?: boolean; intuitionThreshold?: number; dispositionInterests?: import('./disposition-interest.js').DispositionInterestSettings; vectorSearchEnabled: boolean; memorySearchEnabled?: boolean; memoryRelevanceThreshold?: number; memoryRecallLimit?: number | null; includeProcessingDispositions?: boolean; maxConcurrentThoughts?: number; maxQueuedThoughts?: number; activationPassLimit?: number | null; primitivesFirst?: boolean; reevaluateAfterDeliberation?: boolean };
+  saveAgentActivationSettings(agentId: string, settings: { intuitionEnabled?: boolean; intuitionThreshold?: number; dispositionInterests?: import('./disposition-interest.js').DispositionInterestSettings; vectorSearchEnabled: boolean; memorySearchEnabled?: boolean; memoryRelevanceThreshold?: number; memoryRecallLimit?: number | null; includeProcessingDispositions?: boolean; maxConcurrentThoughts?: number; maxQueuedThoughts?: number; activationPassLimit?: number | null; primitivesFirst?: boolean; reevaluateAfterDeliberation?: boolean }): void;
   agentProviderConnections(agentId: string): { provider: string; encryptedApiKey: string; baseUrl?: string | null }[];
   saveAgentProviderConnection(agentId: string, provider: string, encryptedApiKey: string, baseUrl?: string | null): void;
   deleteAgentProviderConnection(agentId: string, provider: string): void;

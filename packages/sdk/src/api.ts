@@ -103,7 +103,7 @@ export async function api(app: Application, method: string, path: string, body: 
       if (method === 'POST' && subresource === 'candidates') return saveSimulationCandidates(app.store, entityId);
     }
     if (method === 'POST' && entityId && (action === 'rerun' || action === 'fork')) {
-      const settings = z.strictObject({ dispositionInterests: DispositionInterestSettingsSchema.optional(), vectorSearchEnabled: z.boolean().optional(), memorySearchEnabled: z.boolean().optional(),
+      const settings = z.strictObject({ intuitionEnabled: z.boolean().optional(), intuitionThreshold: z.number().min(0).max(4).optional(), dispositionInterests: DispositionInterestSettingsSchema.optional(), vectorSearchEnabled: z.boolean().optional(), memorySearchEnabled: z.boolean().optional(),
         includeProcessingDispositions: z.boolean().optional(), maxConcurrentThoughts: z.number().int().min(1).max(64).optional(),
         maxQueuedThoughts: z.number().int().min(0).max(10000).optional(), activationPassLimit: z.number().int().min(1).max(10000).nullable().optional(),
         memoryRelevanceThreshold: z.number().min(0).max(1).optional(), memoryRecallLimit: z.number().int().min(1).max(10000).nullable().optional(),
@@ -419,7 +419,7 @@ export async function api(app: Application, method: string, path: string, body: 
     }
     if (method === 'POST' && action === 'consolidate') {
       const input = z.strictObject({ fromCycle: z.number().int().positive().optional(), toCycle: z.number().int().positive().optional(),
-        synthesizeMemories: z.boolean().optional(), replaceSourceMemories: z.boolean().optional(), ...SynthesisPolicySchema.partial().shape, ...SleepPredictionPolicySchema.partial().shape }).parse(body);
+        buildIntuitions: z.boolean().optional(), maxIntuitionReviews: z.number().int().min(1).max(100).optional(), synthesizeMemories: z.boolean().optional(), replaceSourceMemories: z.boolean().optional(), ...SynthesisPolicySchema.partial().shape, ...SleepPredictionPolicySchema.partial().shape }).parse(body);
       const { fromCycle, toCycle, ...sleepOptions } = input;
       return app.consolidate(entityId, fromCycle, toCycle, SleepOptionsSchema.parse(sleepOptions));
     }

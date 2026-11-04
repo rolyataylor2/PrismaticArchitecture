@@ -16,9 +16,9 @@ export const Text = z.string().trim().min(1).max(16000);
 export const Id = z.string().min(1).max(200);
 export const Origin = z.enum(['seed', 'organic_cognition', 'prediction_evaluation', 'consolidation', 'researcher_edit', 'migration']);
 export type Origin = z.infer<typeof Origin>;
-export const AgentActivationSettingsSchema = z.strictObject({ dispositionInterests: DispositionInterestSettingsSchema.default(DispositionInterestSettingsSchema.parse({})), vectorSearchEnabled: z.boolean(), memorySearchEnabled: z.boolean().default(false), memoryRelevanceThreshold: z.number().min(0).max(1).default(0.5), memoryRecallLimit: z.number().int().positive().max(10000).nullable().default(12), reevaluateAfterDeliberation: z.boolean().default(false), primitivesFirst: z.boolean().default(false), includeProcessingDispositions: z.boolean().default(false), maxConcurrentThoughts: z.number().int().min(1).max(64).default(4), maxQueuedThoughts: z.number().int().min(0).max(10000).default(100), activationPassLimit: z.number().int().min(1).max(10000).nullable().default(1) });
+export const AgentActivationSettingsSchema = z.strictObject({ intuitionEnabled: z.boolean().default(false), intuitionThreshold: z.number().min(0).max(4).default(3), dispositionInterests: DispositionInterestSettingsSchema.default(DispositionInterestSettingsSchema.parse({})), vectorSearchEnabled: z.boolean(), memorySearchEnabled: z.boolean().default(false), memoryRelevanceThreshold: z.number().min(0).max(1).default(0.5), memoryRecallLimit: z.number().int().positive().max(10000).nullable().default(12), reevaluateAfterDeliberation: z.boolean().default(false), primitivesFirst: z.boolean().default(false), includeProcessingDispositions: z.boolean().default(false), maxConcurrentThoughts: z.number().int().min(1).max(64).default(4), maxQueuedThoughts: z.number().int().min(0).max(10000).default(100), activationPassLimit: z.number().int().min(1).max(10000).nullable().default(1) });
 export type AgentActivationSettings = z.infer<typeof AgentActivationSettingsSchema>;
-export const PromptTaskSchema = z.enum(['thought_resources', 'bid_applicability', 'executive_skill_consolidation', 'simulation_evaluation', 'memory_relevance', 'activation', 'cognition', 'prediction', 'prediction_gate', 'prediction_outcome', 'evaluation', 'arbitration', 'affect_selection', 'affect_inquiry', 'focused_bid_revision', 'deliberation', 'answer', 'consolidation', 'reconsolidation', 'formation', 'replay', 'identity_clarification', 'identity_answers', 'researcher_authoring', 'speech', 'memory_accessibility', 'disposition_activation', 'part_cognition', 'cognition_coverage', 'hypothesis_reflection', 'hypothesis_outcome', 'sleep_prediction_review', 'experiential_formation', 'disposition_learning', 'memory_reinterpretation', 'memory_synthesis', 'effortful_recall']);
+export const PromptTaskSchema = z.enum(['sleep_intuition', 'intuition_applicability', 'thought_resources', 'bid_applicability', 'executive_skill_consolidation', 'simulation_evaluation', 'memory_relevance', 'activation', 'cognition', 'prediction', 'prediction_gate', 'prediction_outcome', 'evaluation', 'arbitration', 'affect_selection', 'affect_inquiry', 'focused_bid_revision', 'deliberation', 'answer', 'consolidation', 'reconsolidation', 'formation', 'replay', 'identity_clarification', 'identity_answers', 'researcher_authoring', 'speech', 'memory_accessibility', 'disposition_activation', 'part_cognition', 'cognition_coverage', 'hypothesis_reflection', 'hypothesis_outcome', 'sleep_prediction_review', 'experiential_formation', 'disposition_learning', 'memory_reinterpretation', 'memory_synthesis', 'effortful_recall']);
 export type PromptTask = z.infer<typeof PromptTaskSchema>;
 export const PromptOverrideSchema = z.strictObject({
   scope: z.enum(['global', 'agent']), agentId: z.string().nullable(), task: PromptTaskSchema, text: z.string().min(1).max(32768).refine(value => Boolean(value.trim()), 'Prompt cannot be empty'),
@@ -375,7 +375,21 @@ export const DispositionDevelopmentSchema = z.strictObject({
   createdAt: z.iso.datetime(),
 });
 // Optional metadata preserves legacy records without fabricating developmental evidence.
-export const DispositionSchema = DispositionDraftSchema.extend({ ...Version, longTermInterest: LongTermInterestSchema.optional(), shortTermInterest: ShortTermInterestSchema.optional(), interestUpdatedAt: z.iso.datetime().optional(), suppressedMemoryIds: z.array(Id).optional(), active: z.boolean(), deleted: z.boolean().optional(),
+export const PartFormationSchema = z.strictObject({ name: Text.regex(/^\S+(?:\s+\S+){0,4}$/), interpretation: Text,
+  mission: Text, beliefs: z.array(Text).max(30), strategies: z.array(Text).max(30),
+  triggers: z.array(Text).min(1).max(30), affect: z.string().max(4000),
+  evidenceMemoryIds: z.array(Id).max(100), counterevidenceMemoryIds: z.array(Id).max(100), concern: Text });
+export const IntuitionReactionSchema = z.strictObject({
+  conditions: z.array(Text).min(1).max(12), exceptions: z.array(Text).max(12),
+  thought: Text, interpretation: Text, affect: z.string().max(4000),
+  proposal: ActionProposalSchema.nullable(),
+});
+export const DispositionIntuitionSchema = z.strictObject({
+  runId: Id, builtAt: z.iso.datetime(), definition: Text, reason: Text,
+  sourceMemories: z.array(z.strictObject({ id: Id, version: z.number().int().positive() })).max(10000),
+  formation: PartFormationSchema, reaction: IntuitionReactionSchema,
+});
+export const DispositionSchema = DispositionDraftSchema.extend({ ...Version, intuition: DispositionIntuitionSchema.optional(), longTermInterest: LongTermInterestSchema.optional(), shortTermInterest: ShortTermInterestSchema.optional(), interestUpdatedAt: z.iso.datetime().optional(), suppressedMemoryIds: z.array(Id).optional(), active: z.boolean(), deleted: z.boolean().optional(),
   scaffold: z.strictObject({ createdCycle: Id, threadId: Id.nullable(),
     hypothesisVersion: z.number().int().positive(), relevance: RelevanceScaffoldDraftSchema,
     endedCycle: Id.nullable(), endReason: Text.nullable() }).optional(),
@@ -398,7 +412,7 @@ export function freeze<T>(value: T): T {
 
 /** Learned psychology is ordinary context; its audit citations are not. */
 export function ordinaryDisposition(disposition: Disposition): Disposition {
-  const { suppressedMemoryIds: _retrievalExclusions, longTermInterest: _long, shortTermInterest: _short, interestUpdatedAt: _clock, ...ordinary } = disposition;
+  const { intuition: _intuition, suppressedMemoryIds: _retrievalExclusions, longTermInterest: _long, shortTermInterest: _short, interestUpdatedAt: _clock, ...ordinary } = disposition;
   if (!disposition.development) return ordinary;
   const { concernInheritance: _audit, usedExperienceIds: _evidenceLedger, evidenceBoundaryAt: _evidenceBoundary, ...development } = disposition.development;
   return { ...ordinary, development };

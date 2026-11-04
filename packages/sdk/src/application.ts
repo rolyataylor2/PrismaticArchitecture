@@ -210,7 +210,7 @@ export class Application {
   }
 
   agentActivationSettings(agentId: string) { return this.store.agentActivationSettings(agentId); }
-  updateAgentActivationSettings(agentId: string, settings: { dispositionInterests?: Partial<import('../../core/src/disposition-interest.js').DispositionInterestSettings> | undefined; includeProcessingDispositions?: boolean | undefined; maxConcurrentThoughts?: number | undefined; maxQueuedThoughts?: number | undefined; activationPassLimit?: number | null | undefined; memorySearchEnabled?: boolean | undefined; memoryRelevanceThreshold?: number | undefined; memoryRecallLimit?: number | null | undefined; vectorSearchEnabled?: boolean | undefined; primitivesFirst?: boolean | undefined; reevaluateAfterDeliberation?: boolean | undefined }) {
+  updateAgentActivationSettings(agentId: string, settings: { intuitionEnabled?: boolean; intuitionThreshold?: number; dispositionInterests?: Partial<import('../../core/src/disposition-interest.js').DispositionInterestSettings> | undefined; includeProcessingDispositions?: boolean | undefined; maxConcurrentThoughts?: number | undefined; maxQueuedThoughts?: number | undefined; activationPassLimit?: number | null | undefined; memorySearchEnabled?: boolean | undefined; memoryRelevanceThreshold?: number | undefined; memoryRecallLimit?: number | null | undefined; vectorSearchEnabled?: boolean | undefined; primitivesFirst?: boolean | undefined; reevaluateAfterDeliberation?: boolean | undefined }) {
     this.store.transaction(() => {
       const previous = this.agentActivationSettings(agentId);
       const next = { ...previous, ...Object.fromEntries(Object.entries(settings).filter(([, value]) => value !== undefined)),

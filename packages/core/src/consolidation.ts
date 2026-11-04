@@ -1,3 +1,4 @@
+import { reviewIntuitions } from './intuition.js';
 import { captureSynthesisScopes, synthesizeScope } from './sleep-synthesis.js';
 import { selectSleepPredictionReviews, searchSleepPredictionEvidence, reviewSleepPrediction } from './sleep-prediction-review.js';
 import { SleepOptionsSchema, type SleepOptions } from './consolidation-domain.js';
@@ -14,7 +15,7 @@ export class Consolidation {
   async run(agentId: string, fromCycle = 1, toCycle = Number.MAX_SAFE_INTEGER, options: Partial<SleepOptions> = {}): Promise<ConsolidationRun> {
     if (!Number.isInteger(fromCycle) || fromCycle < 1 || !Number.isInteger(toCycle) || toCycle < fromCycle) throw new Error('Invalid consolidation cycle range');
     const settings = SleepOptionsSchema.parse(options);
-    if (settings.synthesizeMemories && this.store.get('agent', agentId).architecture === 'persistent') throw new Error('Memory synthesis requires the current consolidation profile');
+    if ((settings.buildIntuitions || settings.synthesizeMemories) && this.store.get('agent', agentId).architecture === 'persistent') throw new Error('Memory synthesis requires the current consolidation profile');
     if (this.store.cycles(agentId).some(cycle => cycle.status === 'running') || this.store.consolidations(agentId).some(run => run.status === 'running')) throw new Error('Wait for current cognition or consolidation to finish');
     const cycles = this.store.cycles(agentId).filter(c => c.status === 'completed' && c.sequence >= fromCycle && c.sequence <= toCycle);
     const selectedIds = new Set(cycles.map(c => c.id));
@@ -75,6 +76,7 @@ export class Consolidation {
         const learningPredictions = [...new Map([...predictions.map(prediction => this.store.get('prediction', prediction.id)),
           ...this.store.list('prediction', agentId).filter(prediction => reviewPredictionIds.has(prediction.id))].map(prediction => [prediction.id, prediction])).values()];
         const result = await this.constructed.learn(agentId, learningMemories, learningPredictions, cycles.map(cycle => cycle.id), run.predictionReviews);
+        if (settings.buildIntuitions) await reviewIntuitions(this.store, this.constructed, run, cycles.map(cycle => cycle.id), () => this.store.saveConsolidation(run));
         run = { ...run, status: 'completed', constructedLearning: {
           dispositionIds: this.store.list('disposition', agentId).filter(disposition => !before.has(disposition.id)).map(disposition => disposition.id),
           revisedMemoryIds: result.revisions.map(revision => revision.memoryId), reason: result.reason,

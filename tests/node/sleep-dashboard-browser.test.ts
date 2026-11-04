@@ -13,6 +13,9 @@ import { createResearchServer } from '../../apps/server/src/server.js';
 // Authored products exercise rendered provenance and omission judgments, not psychological validity.
 class BrowserSynthesis extends MockReasoning {
   override async constructed(input: ConstructedInput): Promise<unknown> {
+    if (input.task === 'sleep_intuition') return { reason: 'Authored browser intuition; not model learning evidence.', reaction: {
+      conditions: ['A conversation about advice'], exceptions: ['New evidence changes the advice'],
+      thought: 'I want to check what made the advice useful.', interpretation: 'I tend to check advice before relying on it.', affect: '', proposal: null } };
     if (input.task === 'sleep_prediction_review' && input.memories?.length) return { relationship: 'unverifiable',
       coverage: { supportingMemoryIds: [], contradictingMemoryIds: [], undeterminedMemoryIds: input.memories.map(memory => memory.id), assessment: 'Browser fixture leaves all outcome tests undetermined.' },
       evidence: [{ memoryId: input.memories[0]!.id, memoryVersion: input.memories[0]!.version, occurrence: 'unknown', basis: 'reported', explanation: 'Authored source-link fixture; occurrence remains uncertain.' }],
@@ -71,6 +74,11 @@ test('Agent Operations induces ordinary sleep and inspects preserved history on 
     assert.equal(store.consolidations(agent.id).length, 0, 'Backdrop dismissal leaves no sleep run');
     await panel.getByRole('button', { name: 'Induce sleep cycle', exact: true }).click();
     const synthesis = dialog.getByLabel('Create consolidated memories per disposition');
+    assert.equal(await dialog.getByLabel('Build or review disposition intuitions').isChecked(), false);
+    assert.equal(await dialog.getByLabel('Intuition reviews per sleep (1–100)').inputValue(), '12');
+    assert.equal(await dialog.getByLabel('Intuition reviews per sleep (1–100)').isDisabled(), true);
+    await dialog.getByLabel('Build or review disposition intuitions').check();
+    await dialog.getByLabel('Intuition reviews per sleep (1–100)').fill('4');
     assert.equal(await dialog.getByLabel('Review open predictions against recorded memories').isChecked(), true);
     assert.equal(await dialog.getByLabel('Prediction reviews per sleep (0–100)').inputValue(), '12');
     assert.equal(await dialog.getByLabel('Memory candidates per prediction (1–100)').inputValue(), '40');
@@ -98,6 +106,11 @@ test('Agent Operations induces ordinary sleep and inspects preserved history on 
     await dialog.getByLabel('From cognitive cycle').fill('1'); await dialog.getByRole('button', { name: 'Induce sleep', exact: true }).click();
     await dialog.waitFor({ state: 'detached' });
     await panel.getByRole('heading', { name: 'Sleep cycle evidence', exact: true }).waitFor();
+    await panel.getByRole('heading', { name: 'Disposition intuitions', exact: true }).waitFor();
+    await panel.getByText('I want to check what made the advice useful.', { exact: true }).waitFor();
+    await panel.getByText('Thought only · no bid', { exact: true }).waitFor();
+    assert.equal(store.consolidations(agent.id).at(-1)?.options?.buildIntuitions, true);
+    assert.equal(store.consolidations(agent.id).at(-1)?.options?.maxIntuitionReviews, 4);
     const saved = store.consolidations(agent.id); assert.equal(saved.length, 1); assert.equal(saved[0]!.status, 'completed');
     assert.equal(store.cycles(agent.id).length, cyclesBefore, 'sleep does not add a waking cognitive cycle');
     assert.equal(saved[0]!.options?.synthesizeMemories, false);

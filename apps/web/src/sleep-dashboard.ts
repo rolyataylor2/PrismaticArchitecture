@@ -56,6 +56,10 @@ export function sleepDashboard(root: HTMLElement, options: Options): void {
     };
     const synthesize = checkbox('Create consolidated memories per disposition');
     const priorPolicy = snapshot.consolidations.at(-1)?.options;
+    const intuitions = checkbox('Build or review disposition intuitions'); intuitions.checked = priorPolicy?.buildIntuitions ?? false;
+    const intuitionLimit = input('Intuition reviews per sleep (1–100)', priorPolicy?.maxIntuitionReviews ?? 12); intuitionLimit.max = '100'; intuitionLimit.disabled = !intuitions.checked;
+    intuitions.onchange = () => { intuitionLimit.disabled = !intuitions.checked; };
+    form.append(el('p', 'Review dispositions activated in the selected experience range and create first intuitions for new dispositions. Each review reconstructs the Part normally from subjective rehearsal and recalled memories. Thoughts may have no bid. Default off; review limit 12. Higher limits cost more inference. Online use is controlled separately in Settings → Activation.', 'rd-caption'));
     const reviewPredictions = checkbox('Review open predictions against recorded memories'); reviewPredictions.checked = priorPolicy?.reviewPredictions ?? true;
     const reviewLimit = input('Prediction reviews per sleep (0–100)', priorPolicy?.maxPredictionReviews ?? 12); reviewLimit.min = '0'; reviewLimit.max = '100';
     const memoryLimit = input('Memory candidates per prediction (1–100)', priorPolicy?.maxPredictionMemories ?? 40); memoryLimit.max = '100';
@@ -89,7 +93,7 @@ export function sleepDashboard(root: HTMLElement, options: Options): void {
         status.textContent = 'Choose an ordered range containing a completed cognitive cycle.'; return;
       }
       busy = true; submit.disabled = true; render(); status.textContent = 'Sleep cycle in progress…';
-      void options.api<ConsolidationRun>(`agents/${agentId}/consolidate`, 'POST', { fromCycle: start, toCycle: end, synthesizeMemories: synthesize.checked, replaceSourceMemories: replace.checked, detailPolicy: policy.value, synthesisInstructions: instructions.value,
+      void options.api<ConsolidationRun>(`agents/${agentId}/consolidate`, 'POST', { fromCycle: start, toCycle: end, buildIntuitions: intuitions.checked, maxIntuitionReviews: Number(intuitionLimit.value), synthesizeMemories: synthesize.checked, replaceSourceMemories: replace.checked, detailPolicy: policy.value, synthesisInstructions: instructions.value,
         reviewPredictions: reviewPredictions.checked, maxPredictionReviews: Number(reviewLimit.value), maxPredictionMemories: Number(memoryLimit.value), maxPredictionSearchMemories: Number(searchLimit.value) })
         .then(async cycle => { selectedId = cycle.id; if (host.isConnected) await refresh(); dialog.close(); })
         .catch(async error => {
@@ -175,6 +179,27 @@ export function sleepDashboard(root: HTMLElement, options: Options): void {
         action(row, 'Inspect prediction evidence', () => raw('Prediction evidence and source versions', { review, prediction })); detail.append(row);
       }
       if (!selected.predictionReviews.length) detail.append(el('p', 'No open predictions selected for this period.', 'rd-empty'));
+    }
+    if (selected.options?.buildIntuitions) {
+      const reviews = selected.intuitionReviews ?? [];
+      detail.append(el('h4', 'Disposition intuitions'), el('p', `${reviews.filter(review => review.status === 'created' || review.status === 'updated').length} created or updated · ${reviews.length} disposition reviews recorded`, 'rd-caption'));
+      if (!reviews.length) detail.append(el('p', 'No intuition reviews recorded for this sleep.', 'rd-empty'));
+      for (const review of reviews) {
+        const row = el('blockquote');
+        const disposition = snapshot.dispositions.find(disposition => disposition.id === review.dispositionId);
+        row.append(el('strong', `${disposition?.name ?? review.dispositionId} · ${review.status}`), el('p', review.reason));
+        const intuition = review.intuition;
+        if (intuition) {
+          row.append(el('p', intuition.reaction.thought), el('p', `Interpretation: ${intuition.reaction.interpretation}`),
+            el('p', `Applies when: ${intuition.reaction.conditions.join('; ')}`),
+            el('p', intuition.reaction.proposal ? `Proposed action: ${intuition.reaction.proposal.action.text}` : 'Thought only · no bid'));
+          if (intuition.reaction.exceptions.length) row.append(el('p', `Reconsider when: ${intuition.reaction.exceptions.join('; ')}`));
+        }
+        action(row, 'Inspect intuition record', () => raw('Disposition intuition evidence', { review, runId: selected.id,
+          intuition: review.intuition ?? null,
+          note: 'Historical intuition versions remain in disposition history; the current record may belong to a later review.' }));
+        detail.append(row);
+      }
     }
     if (selected.options?.synthesizeMemories) {
       detail.append(el('h4', 'Disposition memory synthesis'), el('p', selected.options.replaceSourceMemories

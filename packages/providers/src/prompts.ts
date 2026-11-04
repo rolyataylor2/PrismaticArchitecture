@@ -13,6 +13,8 @@ function loadFactoryPrompt(name: string): string {
   return readFileSync(new URL(`./prompt.${name}.md`, import.meta.url), 'utf8');
 }
 export const prompts = {
+  sleep_intuition: { version: 'sleep-intuition-v1', text: loadFactoryPrompt('sleep_intuition') },
+  intuition_applicability: { version: 'intuition-applicability-v1', text: loadFactoryPrompt('intuition_applicability') },
   sleep_prediction_review: { version: 'sleep-independent-evidence-v2', text: loadFactoryPrompt('sleep_prediction_review') },
   thought_resources: { version: 'thought-resources-v2', text: loadFactoryPrompt('thought_resources') },
   bid_applicability: { version: 'bid-applicability-v1', text: loadFactoryPrompt('bid_applicability') },
@@ -53,10 +55,12 @@ export const prompts = {
   replay: { version: 'rare-ancestor-replay-twig-v3', text: loadFactoryPrompt('replay') },
 } as const;
 
-export const constructedPromptTasks = ["sleep_prediction_review", "thought_resources", "bid_applicability", "cognition_coverage", "hypothesis_reflection", "memory_accessibility", "disposition_activation", "part_cognition", "experiential_formation", "disposition_learning", "memory_reinterpretation", "memory_synthesis", "effortful_recall"] as const;
+export const constructedPromptTasks = ["sleep_intuition", "intuition_applicability", "sleep_prediction_review", "thought_resources", "bid_applicability", "cognition_coverage", "hypothesis_reflection", "memory_accessibility", "disposition_activation", "part_cognition", "experiential_formation", "disposition_learning", "memory_reinterpretation", "memory_synthesis", "effortful_recall"] as const;
 
 export type PromptResolver = (agentId: string, task: PromptTask) => string | undefined;
 export const promptCatalog: { task: PromptTask; title: string; category: string; version: string; original: string }[] = [
+  { task: 'sleep_intuition', title: 'Slp · Disposition intuition review', category: 'Slp', version: prompts.sleep_intuition.version, original: prompts.sleep_intuition.text },
+  { task: 'intuition_applicability', title: 'Cog · Intuition applicability', category: 'Cog', version: prompts.intuition_applicability.version, original: prompts.intuition_applicability.text },
   { task: 'sleep_prediction_review', title: 'Slp · Historical prediction evidence', category: 'Slp', version: prompts.sleep_prediction_review.version, original: prompts.sleep_prediction_review.text },
   { task: 'thought_resources', title: 'Cog · Thought resource assessment', category: 'Cog', version: prompts.thought_resources.version, original: prompts.thought_resources.text },
   { task: 'bid_applicability', title: 'Exec · External proposal conditions', category: 'Exec', version: prompts.bid_applicability.version, original: prompts.bid_applicability.text },
@@ -100,7 +104,7 @@ export function renderTaskPrompt(agentId: string, task: PromptTask, data: object
   const citationWorld = (data as { world?: WorldState }).world;
   if (['part_cognition', 'evaluation', 'hypothesis_reflection', 'prediction'].includes(task)) data = { ...data, evidenceCatalog: citationWorld ? evidenceCatalog(citationWorld) : [] };
   if (task === 'answer') data = { currentAffectProposals: [], selectedFocus: null, ...data };
-  if ((constructedPromptTasks as readonly string[]).includes(task)) data = { task, world: null, identity: null, dispositions: [], dispositionBindings: [], memories: [], workingParts: [], predictions: [], coverageProducts: [], hypothesisLimit: 3, hypothesis: null, hypothesisHistory: [], predictionTrajectories: [], predictionReviews: [], predictionReviewContext: null, outcome: null, laterEvidence: [], memory: null, question: null, candidates: [], ...data };
+  if ((constructedPromptTasks as readonly string[]).includes(task)) data = { task, intuitionContext: null, world: null, identity: null, dispositions: [], dispositionBindings: [], memories: [], workingParts: [], predictions: [], coverageProducts: [], hypothesisLimit: 3, hypothesis: null, hypothesisHistory: [], predictionTrajectories: [], predictionReviews: [], predictionReviewContext: null, outcome: null, laterEvidence: [], memory: null, question: null, candidates: [], ...data };
   // Legacy owning-Part snapshots have implicit full conviction. Never add Part state to world-blind contexts.
   const owningPart = (data as { part?: { beliefConfidence?: number; instance?: unknown } }).part;
   if (owningPart) data = { dispositions: [], effortfulRecollections: [], ...data, part: { ...owningPart, instance: owningPart.instance ?? null, beliefConfidence: owningPart.beliefConfidence ?? 1 } };

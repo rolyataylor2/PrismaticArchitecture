@@ -1,3 +1,7 @@
+## Optional disposition intuition (ADR 0183)
+
+[ADR 0183](decisions/0183-sleep-compiled-disposition-intuition.md) adds default-off first-activation reuse of sleep-compiled conditional thoughts and optional bids. Independent applicability checks fall back to ordinary reconstruction; Self inquiry reconstructs before answering. Sleep optionally builds/reviews from scope-owned subjective rehearsal and selected experience. Intuition is attributed learned content, never current evidence, automatic execution or prediction success.
+
 ## Memory-inferred Part beliefs (ADR 0179)
 
 [ADR 0179](decisions/0179-memory-inferred-part-beliefs.md) reserves assembled Part beliefs for inferences from recalled memories when current direct evidence is missing. Observations remain perception/interpretation; contradictory direct evidence permits withdrawal and an empty belief list. With no recalled memory, formation and cognition must return no beliefs. Scope continuity, subjective interpretation and historical versions remain intact.

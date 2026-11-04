@@ -1,3 +1,4 @@
+import { intuitionSimulations } from './intuition-simulations.js';
 import type { AgentInitialization } from './agent-initialization.js';
 import { interestSimulations } from './interest-simulations.js';
 import { bodySensationSimulations } from './body-sensation-simulations.js';
@@ -35,6 +36,7 @@ export type SimulationTestDefinition = { initialization?: AgentInitialization; a
 const paint: Seed = { name: 'Painting a surface', concern: 'Notice how to prepare and arrange painting a surface', cues: ['paint + surface + intention; attend to preparation, progress and remaining work'], scope: 'painting activity' };
 const social: Seed = { name: 'Social gathering', concern: 'Notice shared gatherings and their expectations', cues: ['people gathering with food or an upcoming invitation'], scope: 'social gathering' };
 export const simulationTests: SimulationTestDefinition[] = [
+  ...intuitionSimulations,
   ...bodySensationSimulations,
   ...needDevelopmentSimulations,
   ...recoverySensationSimulations,

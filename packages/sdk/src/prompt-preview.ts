@@ -85,7 +85,7 @@ export function previewPrompt(store: Store, agentId: string, task: PromptTask, t
   let context: object;
   let owner: string | null = null;
   let note = 'Saved WorldState with current Part state and owner-scoped memories. This is a sample, not an exact historical request.';
-  if (['sleep_prediction_review', 'part_cognition', 'cognition_coverage', 'hypothesis_reflection', 'experiential_formation', 'disposition_learning', 'memory_reinterpretation', 'memory_synthesis', 'effortful_recall'].includes(task)) {
+  if (['sleep_intuition', 'sleep_prediction_review', 'part_cognition', 'cognition_coverage', 'hypothesis_reflection', 'experiential_formation', 'disposition_learning', 'memory_reinterpretation', 'memory_synthesis', 'effortful_recall'].includes(task)) {
     const requests = store.eventsByType(agentId, ['construction.inference_started']).flatMap(event => event.type === 'construction.inference_started' && event.payload.task === task ? [event.payload] : []);
     context = sample(requests, 'No recorded request for this task yet. Run constructed cognition, consolidation or deliberate recall first.');
     note = 'Recorded permitted constructed-task input; no inference call. Offline learning and effortful recall do not receive WorldState.';
@@ -97,7 +97,7 @@ export function previewPrompt(store: Store, agentId: string, task: PromptTask, t
     context = { world: factualWorld(world), prediction, laterEvidence: world.facts.filter(fact => fact.originCycleId
       && store.cycle(fact.originCycleId).sequence > sourceSequence) };
     note = 'Gap hypothesis capsule and later factual-only original-thread evidence. No owning Part or imagined future.';
-  } else if (['memory_accessibility', 'disposition_activation'].includes(task)) {
+  } else if (['intuition_applicability', 'memory_accessibility', 'disposition_activation'].includes(task)) {
     const requests = store.eventsByType(agentId, ['construction.judgment']).flatMap(event => event.type === 'construction.judgment' && event.payload.input.task === task ? [event.payload.input] : []);
     context = sample(requests, 'No recorded judgment for this task yet.');
     note = task === 'disposition_activation' ? 'Recorded direct or associated judgment input. Associated judgments use frozen direct scores and soft contributing/inhibiting cues; this context is never supplied to Self.' : 'Recorded independent bounded judgment input. This scorer context is never supplied to Self.';
